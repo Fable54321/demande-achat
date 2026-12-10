@@ -48,6 +48,16 @@ const [confirmedUnitPrices, setConfirmedUnitPrices] = useState<Record<number, st
 const [confirmedSuppliers, setConfirmedSuppliers] = useState<Record<number, string>>({})
 const [buyerNote, setBuyerNote] = useState("")
 const [confirmedDate, setConfirmedDate] = useState("")
+const [products, setProducts] = useState([
+  "Chaise",
+  "Bureau en L",
+  "Moniteur pour ordinateur"
+])
+
+const [productSearch, setProductSearch] = useState("");
+
+const [selectedProduct, setSelectedProduct] = useState(""); 
+
 const [isDatePickerOpen, setIsDatePickerOpen] = useState(false)
 const [calendarMonth, setCalendarMonth] = useState(() =>
   getMonthStart(new Date()),
@@ -443,11 +453,34 @@ const successMessage = "la confirmation de prix a bien été envoyée"
             Article {item.item_index}
           </p>
 
-          <p className="whitespace-pre-wrap text-slate-900 wrap-anywhere">
-            <span className="font-bold">Produit:</span>
-            <br />
-            {item.description || "Non indiqué"}
-          </p>
+
+<label htmlFor="products" className="flex flex-col" >
+  Liste de produits 
+  <input 
+  className="border  rounded-sm border-secondary/20 shadow-sm text-sm py-2 px-3"
+  type="search"
+  list="products-list" 
+  name="products" 
+  id="products"
+  value={productSearch}
+  placeholder={item.description}
+  onChange={(event) => {
+    const search = event.target.value
+    const match = products.find((prod) => prod.toLocaleLowerCase("fr") ===
+  search.toLocaleLowerCase("fr"))
+    setProductSearch(search);
+    setSelectedProduct(match ? String(match) : "")
+  }}
+   />
+          <datalist id="products-list">
+            {products.map((prod, idx) => (
+              <option key={idx} value={prod} />
+            ))}
+          </datalist>
+   <input type="hidden" name="selectedProduct" value={selectedProduct}  />
+  </label>        
+
+          
 
           {item.reason && (
             <p className="whitespace-pre-wrap text-slate-900 wrap-anywhere">
