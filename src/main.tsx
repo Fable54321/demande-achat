@@ -12,6 +12,7 @@ import { BuyingProvider } from './Contexts/BuyingContext';
 import { EditablePurchaseRequestProvider } from './Contexts/EditablePurchaseRequestContext';
 import ReceiptVouchersCreation from './App/105--ReceiptVouchersCreation/ReceiptVouchersCreation';
 import { ReceiptVoucherProvider } from './Contexts/ReceiptVoucherContext';
+import { GeneralUseItemsProvider } from './Contexts/GeneralUseItemsContext';
 
 
 const router = createBrowserRouter([
@@ -28,7 +29,10 @@ const router = createBrowserRouter([
   },
   {
     path: "/requete/:purchaseRequestId/validation-prix/:token",
-    element: <PriceConfirmation />
+    element:
+   <GeneralUseItemsProvider> 
+     <PriceConfirmation />
+</GeneralUseItemsProvider>
   },
   {
     path: "/requete/:id/approbation-achat/:token",

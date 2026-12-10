@@ -25,6 +25,7 @@ import {
 } from "../100-Form/Utils/dateHelpers"
 import SendEmailOverlay from "../SendEmailOverlay"
 import SuccesOverlay from "../SuccesOverlay"
+import { useGeneralUseItems } from "../../Contexts/GeneralUseItemsContext"
 
 
 
@@ -54,6 +55,9 @@ const [products, setProducts] = useState([
   "Moniteur pour ordinateur"
 ])
 
+
+const { categories, fetchCategories } = useGeneralUseItems();
+
 const [productSearch, setProductSearch] = useState("");
 
 const [selectedProduct, setSelectedProduct] = useState(""); 
@@ -70,6 +74,11 @@ const [isOverlayOpen, setIsOverlayOpen] = useState(false);
   purchaseRequestId: string
   token: string
 }>()
+
+
+// useEffect(() => {
+//   void fetchCategories().catch()
+// },[fetchCategories])
 
 const {
   error,
