@@ -6,7 +6,7 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
-import { fetchWithAuth } from "../";
+import { fetchWithAuth } from "../Utils/fetchWithAuth";
 
 const BASE_PATH = "/general-use-items";
 
