@@ -48,10 +48,11 @@ interface GeneralUseItemsContextType {
 
   loading: boolean;
   error: string | null;
+  hasAccess: boolean;
 
-  fetchCategories: () => Promise<void>;
-  fetchTags: () => Promise<void>;
-  fetchItems: () => Promise<void>;
+  fetchCategories: () => Promise<boolean>;
+fetchTags: () => Promise<boolean>;
+fetchItems: () => Promise<boolean>;
   refreshAll: () => Promise<void>;
 
   createCategory: (
@@ -97,8 +98,10 @@ function sortByDescription<T extends { description: string }>(
 
 export function GeneralUseItemsProvider({
   children,
+ 
 }: {
   children: ReactNode;
+ 
 }) {
   const [categories, setCategories] = useState<GeneralUseCategory[]>([]);
   const [tags, setTags] = useState<GeneralUseTag[]>([]);
@@ -106,55 +109,68 @@ export function GeneralUseItemsProvider({
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [hasAccess, setHasAccess] = useState(false);
 
   // ==============================
   // GET REQUESTS
   // ==============================
 
-  const fetchCategories = useCallback(async () => {
-    const data = await fetchWithAuth<GeneralUseCategory[]>(
-      `${BASE_PATH}/categories`
+const fetchCategories = useCallback(async () => {
+  const data = await fetchWithAuth<GeneralUseCategory[]>(
+    `${BASE_PATH}/categories`,
+    { optionalAuth: true }
+  );
+
+  setCategories(sortByDescription(data ?? []));
+
+  return data !== null;
+}, []);
+
+const fetchTags = useCallback(async () => {
+  const data = await fetchWithAuth<GeneralUseTag[]>(
+    `${BASE_PATH}/tags`,
+    { optionalAuth: true }
+  );
+
+  setTags(sortByDescription(data ?? []));
+
+  return data !== null;
+}, []);
+
+const fetchItems = useCallback(async () => {
+  const data = await fetchWithAuth<GeneralUseItem[]>(
+    `${BASE_PATH}/items`,
+    { optionalAuth: true }
+  );
+
+  setItems(sortByDescription(data ?? []));
+
+  return data !== null;
+}, []);
+
+const refreshAll = useCallback(async () => {
+  setLoading(true);
+  setError(null);
+  setHasAccess(false);
+
+  try {
+    const results = await Promise.all([
+      fetchCategories(),
+      fetchTags(),
+      fetchItems(),
+    ]);
+
+    setHasAccess(results.every(Boolean));
+  } catch (error) {
+    setError(
+      error instanceof Error
+        ? error.message
+        : "Impossible de charger les données de l'inventaire."
     );
-
-    setCategories(sortByDescription(data));
-  }, []);
-
-  const fetchTags = useCallback(async () => {
-    const data = await fetchWithAuth<GeneralUseTag[]>(
-      `${BASE_PATH}/tags`
-    );
-
-    setTags(sortByDescription(data));
-  }, []);
-
-  const fetchItems = useCallback(async () => {
-    const data = await fetchWithAuth<GeneralUseItem[]>(
-      `${BASE_PATH}/items`
-    );
-
-    setItems(sortByDescription(data));
-  }, []);
-
-  const refreshAll = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      await Promise.all([
-        fetchCategories(),
-        fetchTags(),
-        fetchItems(),
-      ]);
-    } catch (error) {
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Impossible de charger les données de l'inventaire."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [fetchCategories, fetchTags, fetchItems]);
+  } finally {
+    setLoading(false);
+  }
+}, [fetchCategories, fetchTags, fetchItems]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -278,6 +294,7 @@ export function GeneralUseItemsProvider({
         items,
         loading,
         error,
+        hasAccess,
         fetchCategories,
         fetchTags,
         fetchItems,

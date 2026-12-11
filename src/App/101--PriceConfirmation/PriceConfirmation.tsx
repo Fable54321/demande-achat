@@ -56,7 +56,7 @@ const [products, setProducts] = useState([
 ])
 
 
-const { categories, fetchCategories } = useGeneralUseItems();
+const { categories, fetchCategories, hasAccess } = useGeneralUseItems();
 
 const [productSearch, setProductSearch] = useState("");
 
@@ -76,9 +76,9 @@ const [isOverlayOpen, setIsOverlayOpen] = useState(false);
 }>()
 
 
-// useEffect(() => {
-//   void fetchCategories().catch()
-// },[fetchCategories])
+useEffect(() => {
+  void fetchCategories().catch()
+},[fetchCategories])
 
 const {
   error,
@@ -463,7 +463,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
           </p>
 
 
-<label htmlFor="products" className="flex flex-col" >
+{ hasAccess ? (<label htmlFor="products" className="flex flex-col" >
   Liste de produits 
   <input 
   className="border  rounded-sm border-secondary/20 shadow-sm text-sm py-2 px-3"
@@ -487,7 +487,13 @@ const successMessage = "la confirmation de prix a bien été envoyée"
             ))}
           </datalist>
    <input type="hidden" name="selectedProduct" value={selectedProduct}  />
-  </label>        
+  </label> ):
+  
+  (
+    <span>{item.description}</span>
+  )
+
+}       
 
           
 
