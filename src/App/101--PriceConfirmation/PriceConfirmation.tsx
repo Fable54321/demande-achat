@@ -66,6 +66,7 @@ const [confirmedUnitPrices, setConfirmedUnitPrices] = useState<Record<number, st
 const [confirmedSuppliers, setConfirmedSuppliers] = useState<Record<number, string>>({})
 const [buyerNote, setBuyerNote] = useState("")
 const [confirmedDate, setConfirmedDate] = useState("")
+const [isPriceDifferent, setIsPriceDifferent] = useState<Record<number, boolean>>({});
 
 
 const {
@@ -531,7 +532,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
           </div>
         </div>
 
-        <div className="flex flex-col gap-5 px-5 py-6 tablet:px-8">
+        <div className="flex flex-col gap-5 px-5 py-6 tablet:px-8 [&_.text-sm]:text-[1.00625rem] [&_.text-xs]:text-[0.8625rem]">
           {submitSuccess && (
             <div className="flex items-start gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
               <CheckCircle2 className="mt-0.5 shrink-0" size={18} />
@@ -557,6 +558,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
     <div className="min-w-0 flex flex-1 flex-col gap-2">
       <p className="font-bold text-black text-[1.1em]">Demande à vérifier</p>
 
+<div className="flex gap-8">
       <p className="text-sm text-slate-700">
         Demande #{selectedPurchaseRequest.request_reference}
       </p>
@@ -564,6 +566,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
       <p className="text-sm text-slate-700">
         {purchaseItems.length} article{purchaseItems.length > 1 ? "s" : ""} à valider
       </p>
+      </div>
     </div>
   </div>
 
@@ -593,7 +596,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
     </div> */}
   </dl>
 
-  <div className="mt-5 flex flex-col gap-4">
+  <div className="mt-3 flex flex-col gap-2">
     {purchaseItems.map((item) => {
       const generalUseSelection = generalUseSelections[item.id]
       const categoryInputId = `category-${item.id}`
@@ -611,7 +614,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
       return (
         <div
           key={item.id}
-          className="rounded-xl border border-secondary/15 bg-white p-4 shadow-sm"
+          className="rounded-xl border border-secondary/15 bg-white p-4 text-[1.15rem] shadow-sm [&_.text-sm]:text-[1.00625rem] [&_.text-xs]:text-[0.8625rem]"
         >
         <div className="flex min-w-0 flex-col gap-2">
           <p className="text-sm font-black uppercase tracking-[0.12em] text-secondary">
@@ -785,6 +788,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
                       )}
                     </>
                   )}
+    
               </div>
 
               {generalUseSelection?.creationError && (
@@ -825,11 +829,8 @@ const successMessage = "la confirmation de prix a bien été envoyée"
             </div>
           )}
 
-          <dl className="mt-2 grid gap-3 text-sm tablet:grid-cols-3">
-            <div className="rounded-lg border border-secondary/10 bg-tertiary/50 px-3 py-2">
-              <dt className="font-bold text-secondary">Quantité</dt>
-              <dd className="mt-1 text-slate-700">{getItemQuantityLabel(item)}</dd>
-            </div>
+          <dl className="mt-2 grid gap-3 text-sm tablet:grid-cols-2">
+
 
             <div className="rounded-lg border border-secondary/10 bg-tertiary/50 px-3 py-2">
               <dt className="font-bold text-secondary">Prix unitaire suggéré</dt>
@@ -838,18 +839,72 @@ const successMessage = "la confirmation de prix a bien été envoyée"
                   ? "Non indiqué"
                   : formatCurrency(Number(item.requested_unit_price))}
               </dd>
-            </div>
+                <label className="flex flex-col gap-1 mt-1 text-sm font-bold text-secondary">
+          <div className="flex items-center gap-2">
 
-            <div className="rounded-lg border border-secondary/10 bg-tertiary/50 px-3 py-2">
-              <dt className="font-bold text-secondary">Total suggéré</dt>
+          <span>Prix unitaire différent ? </span>
+
+                  <input type="checkbox"
+                  checked={isPriceDifferent[item.id] ?? false}
+                  onChange={(e) => setIsPriceDifferent((prev) => ({ ...prev, [item.id]: e.target.checked }))}
+
+                  />
+</div>
+          {isPriceDifferent[item.id] && (
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={confirmedUnitPrices[item.id] ?? ""}
+              onChange={(e) =>
+              setConfirmedUnitPrices((prev) => ({
+                ...prev,
+                [item.id]: e.target.value,
+              }))
+            }
+            placeholder={
+              item.requested_unit_price !== null
+                ? String(item.requested_unit_price)
+                : "Ex: 25.00"
+            }
+            className=" rounded-lg border py-1 border-secondary/20 bg-white px-3 text-sm font-semibold text-slate-800 shadow-sm outline-none transition focus:border-secondary focus:ring-4 focus:ring-primary/20"
+          />)}
+
+        </label>
+            </div>
+    <div className="rounded-lg border border-secondary/10 bg-tertiary/50 px-3 py-2">
+              <dt className="font-bold text-secondary">Quantité</dt>
+              <dd className="mt-1 text-slate-700">{getItemQuantityLabel(item)}</dd>
+                 <dt className="font-bold text-secondary">Total suggéré</dt>
               <dd className="mt-1 text-slate-700">
                 {item.requested_total_price === null
                   ? "Non indiqué"
                   : formatCurrency(Number(item.requested_total_price))}
               </dd>
             </div>
+
           </dl>
         </div>
+
+
+              <label className="flex flex-col gap-2 text-sm font-bold text-slate-700">
+          Fournisseur potentiel trouvé
+          <input
+            type="text"
+            value={confirmedSuppliers[item.id] ?? ""}
+            onChange={(e) =>
+              setConfirmedSuppliers((prev) => ({
+                ...prev,
+                [item.id]: e.target.value,
+              }))
+            }
+            placeholder={item.requested_supplier || "Optionnel"}
+            className="h-12 rounded-lg border border-secondary/20 bg-white px-3 text-sm font-semibold text-slate-800 shadow-sm outline-none transition focus:border-secondary focus:ring-4 focus:ring-primary/20"
+          />
+        </label>
+
+
+
         </div>
       )
     })}
