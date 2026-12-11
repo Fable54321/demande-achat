@@ -41,6 +41,9 @@ const formatCurrency = (value: number) =>
 
 interface GeneralUseSelection {
   categorySearch: string
+  creationError?: string
+  isCreatingCategory?: boolean
+  isCreatingProduct?: boolean
   productSearch: string
   selectedCategory?: GeneralUseCategory
   selectedProduct?: GeneralUseItem
@@ -65,7 +68,15 @@ const [buyerNote, setBuyerNote] = useState("")
 const [confirmedDate, setConfirmedDate] = useState("")
 
 
-const { categories, fetchCategories, hasAccess, fetchItems, items } = useGeneralUseItems();
+const {
+  categories,
+  createCategory,
+  createItem,
+  fetchCategories,
+  hasAccess,
+  fetchItems,
+  items,
+} = useGeneralUseItems();
 
 const [generalUseSelections, setGeneralUseSelections] = useState<
   Record<number, GeneralUseSelection>
@@ -263,7 +274,6 @@ const canRequestDirectApproval = hasConfirmedTotal && confirmedTotal < 200
 
 useEffect(() => {
   if (!canRequestDirectApproval) {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setDirectApprovalRequested(false)
     setDirectApprovalApprover(null)
     setIsDirectApprovalSelectorOpen(false)
@@ -320,6 +330,123 @@ useEffect(() =>  {
 
  
 },[isDatePickerOpen]);
+
+const createGeneralUseCategory = async (purchaseRequestItemId: number) => {
+  const selection = generalUseSelections[purchaseRequestItemId]
+  const description = selection?.categorySearch.trim()
+
+  if (!description || selection?.isCreatingCategory) return
+
+  setGeneralUseSelections((previous) => ({
+    ...previous,
+    [purchaseRequestItemId]: {
+      ...previous[purchaseRequestItemId],
+      categorySearch: description,
+      creationError: undefined,
+      isCreatingCategory: true,
+      productSearch: previous[purchaseRequestItemId]?.productSearch ?? "",
+    },
+  }))
+
+  try {
+    const category = await createCategory(description)
+
+    setGeneralUseSelections((previous) => ({
+      ...previous,
+      [purchaseRequestItemId]: {
+        ...previous[purchaseRequestItemId],
+        categorySearch: category.description,
+        creationError: undefined,
+        isCreatingCategory: false,
+        productSearch: previous[purchaseRequestItemId]?.productSearch ?? "",
+        selectedCategory: category,
+      },
+    }))
+  } catch (creationError) {
+    setGeneralUseSelections((previous) => ({
+      ...previous,
+      [purchaseRequestItemId]: {
+        ...previous[purchaseRequestItemId],
+        categorySearch:
+          previous[purchaseRequestItemId]?.categorySearch ?? description,
+        creationError:
+          creationError instanceof Error
+            ? creationError.message
+            : "Impossible d'ajouter la catégorie.",
+        isCreatingCategory: false,
+        productSearch: previous[purchaseRequestItemId]?.productSearch ?? "",
+      },
+    }))
+  }
+}
+
+const createGeneralUseProduct = async (purchaseRequestItemId: number) => {
+  const selection = generalUseSelections[purchaseRequestItemId]
+  const description = selection?.productSearch.trim()
+
+  if (!description || selection?.isCreatingProduct) return
+
+  if (!selection.selectedCategory) {
+    setGeneralUseSelections((previous) => ({
+      ...previous,
+      [purchaseRequestItemId]: {
+        ...previous[purchaseRequestItemId],
+        categorySearch:
+          previous[purchaseRequestItemId]?.categorySearch ?? "",
+        creationError: "Sélectionnez ou ajoutez d'abord une catégorie.",
+        productSearch: description,
+      },
+    }))
+    return
+  }
+
+  const category = selection.selectedCategory
+
+  setGeneralUseSelections((previous) => ({
+    ...previous,
+    [purchaseRequestItemId]: {
+      ...previous[purchaseRequestItemId],
+      categorySearch: category.description,
+      creationError: undefined,
+      isCreatingProduct: true,
+      productSearch: description,
+      selectedCategory: category,
+    },
+  }))
+
+  try {
+    const product = await createItem(category.id, null, description)
+
+    setGeneralUseSelections((previous) => ({
+      ...previous,
+      [purchaseRequestItemId]: {
+        ...previous[purchaseRequestItemId],
+        categorySearch: category.description,
+        creationError: undefined,
+        isCreatingProduct: false,
+        productSearch: product.description,
+        selectedCategory: category,
+        selectedProduct: product,
+      },
+    }))
+  } catch (creationError) {
+    setGeneralUseSelections((previous) => ({
+      ...previous,
+      [purchaseRequestItemId]: {
+        ...previous[purchaseRequestItemId],
+        categorySearch: category.description,
+        creationError:
+          creationError instanceof Error
+            ? creationError.message
+            : "Impossible d'ajouter le produit.",
+        isCreatingProduct: false,
+        productSearch:
+          previous[purchaseRequestItemId]?.productSearch ?? description,
+        selectedCategory: category,
+      },
+    }))
+  }
+}
 
 
 const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -482,115 +609,167 @@ const successMessage = "la confirmation de prix a bien été envoyée"
 
           {hasAccess ? (
             <div className="grid gap-3 tablet:grid-cols-2">
-              <label
-                htmlFor={categoryInputId}
-                className="flex flex-col gap-2 text-sm font-bold text-slate-700"
-              >
-                Catégorie
-                <input
-                  className="rounded-sm border border-secondary/20 px-3 py-2 text-sm shadow-sm"
-                  type="search"
-                  list={categoryListId}
-                  name={`categories[${item.id}]`}
-                  id={categoryInputId}
-                  value={generalUseSelection?.categorySearch ?? ""}
-                  placeholder="Choisir une catégorie"
-                  onChange={(event) => {
-                    const categorySearch = event.target.value
-                    const normalizedSearch =
-                      normalizeGeneralUseDescription(categorySearch)
-                    const selectedCategory = categories.find(
-                      (category) =>
-                        normalizeGeneralUseDescription(category.description) ===
-                        normalizedSearch,
-                    )
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor={categoryInputId}
+                  className="flex flex-col gap-2 text-sm font-bold text-slate-700"
+                >
+                  Catégorie
+                  <input
+                    className="rounded-sm border border-secondary/20 px-3 py-2 text-sm shadow-sm"
+                    type="search"
+                    list={categoryListId}
+                    name={`categories[${item.id}]`}
+                    id={categoryInputId}
+                    value={generalUseSelection?.categorySearch ?? ""}
+                    placeholder="Choisir une catégorie"
+                    onChange={(event) => {
+                      const categorySearch = event.target.value
+                      const normalizedSearch =
+                        normalizeGeneralUseDescription(categorySearch)
+                      const selectedCategory = categories.find(
+                        (category) =>
+                          normalizeGeneralUseDescription(
+                            category.description,
+                          ) === normalizedSearch,
+                      )
 
-                    setGeneralUseSelections((previous) => ({
-                      ...previous,
-                      [item.id]: {
-                        ...previous[item.id],
-                        categorySearch,
-                        productSearch:
-                          previous[item.id]?.productSearch ?? "",
-                        selectedCategory,
-                      },
-                    }))
-                  }}
-                />
-                <datalist id={categoryListId}>
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.description} />
-                  ))}
-                </datalist>
-                <input
-                  type="hidden"
-                  name={`selectedCategory[${item.id}]`}
-                  value={generalUseSelection?.selectedCategory?.id ?? ""}
-                />
-              </label>
+                      setGeneralUseSelections((previous) => ({
+                        ...previous,
+                        [item.id]: {
+                          ...previous[item.id],
+                          categorySearch,
+                          creationError: undefined,
+                          productSearch:
+                            previous[item.id]?.productSearch ?? "",
+                          selectedCategory,
+                        },
+                      }))
+                    }}
+                  />
+                  <datalist id={categoryListId}>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.description} />
+                    ))}
+                  </datalist>
+                  <input
+                    type="hidden"
+                    name={`selectedCategory[${item.id}]`}
+                    value={generalUseSelection?.selectedCategory?.id ?? ""}
+                  />
+                </label>
+                {generalUseSelection?.categorySearch.trim() &&
+                  !generalUseSelection.selectedCategory && (
+                    <button
+                      type="button"
+                      disabled={generalUseSelection.isCreatingCategory}
+                      className="min-h-10 rounded-lg border border-secondary/25 bg-white px-3 text-sm font-bold text-secondary transition hover:bg-secondary hover:text-white disabled:cursor-not-allowed disabled:opacity-55"
+                      onClick={() => void createGeneralUseCategory(item.id)}
+                    >
+                      {generalUseSelection.isCreatingCategory
+                        ? "Ajout en cours..."
+                        : `Ajouter « ${generalUseSelection.categorySearch.trim()} »`}
+                    </button>
+                  )}
+              </div>
 
-              <label
-                htmlFor={productInputId}
-                className="flex flex-col gap-2 text-sm font-bold text-slate-700"
-              >
-                Liste de produits
-                <input
-                  className="rounded-sm border border-secondary/20 px-3 py-2 text-sm shadow-sm"
-                  type="search"
-                  list={productListId}
-                  name={`products[${item.id}]`}
-                  id={productInputId}
-                  value={generalUseSelection?.productSearch ?? ""}
-                  placeholder={item.description}
-                  onChange={(event) => {
-                    const productSearch = event.target.value
-                    const normalizedSearch =
-                      normalizeGeneralUseDescription(productSearch)
-                    const selectedProduct = items.find(
-                      (generalUseItem) =>
-                        normalizeGeneralUseDescription(
-                          generalUseItem.description,
-                        ) === normalizedSearch,
-                    )
-                    const selectedCategory = selectedProduct
-                      ? categories.find(
-                          (category) =>
-                            category.id === selectedProduct.category_id,
-                        )
-                      : undefined
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor={productInputId}
+                  className="flex flex-col gap-2 text-sm font-bold text-slate-700"
+                >
+                  Liste de produits
+                  <input
+                    className="rounded-sm border border-secondary/20 px-3 py-2 text-sm shadow-sm"
+                    type="search"
+                    list={productListId}
+                    name={`products[${item.id}]`}
+                    id={productInputId}
+                    value={generalUseSelection?.productSearch ?? ""}
+                    placeholder={item.description}
+                    onChange={(event) => {
+                      const productSearch = event.target.value
+                      const normalizedSearch =
+                        normalizeGeneralUseDescription(productSearch)
+                      const selectedProduct = items.find(
+                        (generalUseItem) =>
+                          normalizeGeneralUseDescription(
+                            generalUseItem.description,
+                          ) === normalizedSearch,
+                      )
+                      const selectedCategory = selectedProduct
+                        ? categories.find(
+                            (category) =>
+                              category.id === selectedProduct.category_id,
+                          )
+                        : undefined
 
-                    setGeneralUseSelections((previous) => ({
-                      ...previous,
-                      [item.id]: {
-                        ...previous[item.id],
-                        categorySearch: selectedProduct
-                          ? selectedCategory?.description ??
-                            selectedProduct.category_description ??
-                            ""
-                          : previous[item.id]?.categorySearch ?? "",
-                        productSearch,
-                        selectedCategory: selectedProduct
-                          ? selectedCategory
-                          : previous[item.id]?.selectedCategory,
-                        selectedProduct,
-                      },
-                    }))
-                  }}
-                />
-                <datalist id={productListId}>
-                  {items.map((generalUseItem) => (
-                    <option
-                      key={generalUseItem.id}
-                      value={generalUseItem.description}
-                    />
-                  ))}
-                </datalist>
-                <input
-                  type="hidden"
-                  name={`selectedProduct[${item.id}]`}
-                  value={generalUseSelection?.selectedProduct?.id ?? ""}
-                />
-              </label>
+                      setGeneralUseSelections((previous) => ({
+                        ...previous,
+                        [item.id]: {
+                          ...previous[item.id],
+                          categorySearch: selectedProduct
+                            ? selectedCategory?.description ??
+                              selectedProduct.category_description ??
+                              ""
+                            : previous[item.id]?.categorySearch ?? "",
+                          creationError: undefined,
+                          productSearch,
+                          selectedCategory: selectedProduct
+                            ? selectedCategory
+                            : previous[item.id]?.selectedCategory,
+                          selectedProduct,
+                        },
+                      }))
+                    }}
+                  />
+                  <datalist id={productListId}>
+                    {items.map((generalUseItem) => (
+                      <option
+                        key={generalUseItem.id}
+                        value={generalUseItem.description}
+                      />
+                    ))}
+                  </datalist>
+                  <input
+                    type="hidden"
+                    name={`selectedProduct[${item.id}]`}
+                    value={generalUseSelection?.selectedProduct?.id ?? ""}
+                  />
+                </label>
+                {generalUseSelection?.productSearch.trim() &&
+                  !generalUseSelection.selectedProduct && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={
+                          !generalUseSelection.selectedCategory ||
+                          generalUseSelection.isCreatingProduct
+                        }
+                        className="min-h-10 rounded-lg border border-secondary/25 bg-white px-3 text-sm font-bold text-secondary transition hover:bg-secondary hover:text-white disabled:cursor-not-allowed disabled:opacity-55"
+                        onClick={() => void createGeneralUseProduct(item.id)}
+                      >
+                        {generalUseSelection.isCreatingProduct
+                          ? "Ajout en cours..."
+                          : `Ajouter « ${generalUseSelection.productSearch.trim()} »`}
+                      </button>
+                      {!generalUseSelection.selectedCategory && (
+                        <span className="text-xs font-normal text-slate-500">
+                          Sélectionnez ou ajoutez d'abord une catégorie.
+                        </span>
+                      )}
+                    </>
+                  )}
+              </div>
+
+              {generalUseSelection?.creationError && (
+                <p
+                  className="text-sm font-semibold text-red-700 tablet:col-span-2"
+                  role="alert"
+                >
+                  {generalUseSelection.creationError}
+                </p>
+              )}
             </div>
           ) : (
             <span>{item.description}</span>
