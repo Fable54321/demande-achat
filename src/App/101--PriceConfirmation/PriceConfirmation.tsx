@@ -25,7 +25,7 @@ import {
 } from "../100-Form/Utils/dateHelpers"
 import SendEmailOverlay from "../SendEmailOverlay"
 import SuccesOverlay from "../SuccesOverlay"
-import { useGeneralUseItems } from "../../Contexts/GeneralUseItemsContext"
+import { useGeneralUseItems, type GeneralUseItem } from "../../Contexts/GeneralUseItemsContext"
 
 
 
@@ -49,18 +49,13 @@ const [confirmedUnitPrices, setConfirmedUnitPrices] = useState<Record<number, st
 const [confirmedSuppliers, setConfirmedSuppliers] = useState<Record<number, string>>({})
 const [buyerNote, setBuyerNote] = useState("")
 const [confirmedDate, setConfirmedDate] = useState("")
-const [products, setProducts] = useState([
-  "Chaise",
-  "Bureau en L",
-  "Moniteur pour ordinateur"
-])
 
 
-const { categories, fetchCategories, hasAccess } = useGeneralUseItems();
+const { categories, fetchCategories, hasAccess, fetchItems, items } = useGeneralUseItems();
 
 const [productSearch, setProductSearch] = useState("");
 
-const [selectedProduct, setSelectedProduct] = useState(""); 
+const [selectedProduct, setSelectedProduct] = useState<GeneralUseItem>(); 
 
 const [isDatePickerOpen, setIsDatePickerOpen] = useState(false)
 const [calendarMonth, setCalendarMonth] = useState(() =>
@@ -78,7 +73,8 @@ const [isOverlayOpen, setIsOverlayOpen] = useState(false);
 
 useEffect(() => {
   void fetchCategories().catch()
-},[fetchCategories])
+  void fetchItems().catch()
+},[fetchCategories, fetchItems])
 
 const {
   error,
@@ -465,6 +461,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
 
 { hasAccess ? (<label htmlFor="products" className="flex flex-col" >
   Liste de produits 
+  {selectedProduct && selectedProduct.category_description && <span>{selectedProduct.category_description}</span>}
   <input 
   className="border  rounded-sm border-secondary/20 shadow-sm text-sm py-2 px-3"
   type="search"
@@ -475,18 +472,18 @@ const successMessage = "la confirmation de prix a bien été envoyée"
   placeholder={item.description}
   onChange={(event) => {
     const search = event.target.value
-    const match = products.find((prod) => prod.toLocaleLowerCase("fr") ===
+    const match = items.find((item) => item.description.toLocaleLowerCase("fr") ===
   search.toLocaleLowerCase("fr"))
     setProductSearch(search);
-    setSelectedProduct(match ? String(match) : "")
+    setSelectedProduct(match ? match : undefined)
   }}
    />
           <datalist id="products-list">
-            {products.map((prod, idx) => (
-              <option key={idx} value={prod} />
+            {items.map((item) => (
+              <option key={item.id} value={item.description} />
             ))}
           </datalist>
-   <input type="hidden" name="selectedProduct" value={selectedProduct}  />
+   <input type="hidden" name="selectedProduct" value={selectedProduct?.description}  />
   </label> ):
   
   (
