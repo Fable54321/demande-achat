@@ -25,7 +25,11 @@ import {
 } from "../100-Form/Utils/dateHelpers"
 import SendEmailOverlay from "../SendEmailOverlay"
 import SuccesOverlay from "../SuccesOverlay"
-import { useGeneralUseItems, type GeneralUseItem } from "../../Contexts/GeneralUseItemsContext"
+import {
+  useGeneralUseItems,
+  type GeneralUseCategory,
+  type GeneralUseItem,
+} from "../../Contexts/GeneralUseItemsContext"
 
 
 
@@ -34,6 +38,16 @@ const formatCurrency = (value: number) =>
     currency: "CAD",
     style: "currency",
   }).format(value)
+
+interface GeneralUseSelection {
+  categorySearch: string
+  productSearch: string
+  selectedCategory?: GeneralUseCategory
+  selectedProduct?: GeneralUseItem
+}
+
+const normalizeGeneralUseDescription = (description: string) =>
+  description.trim().toLocaleLowerCase("fr-CA")
 
 const PriceConfirmation = () => {
   const [hasConfirmed, setHasConfirmed] = useState(false)
@@ -53,9 +67,9 @@ const [confirmedDate, setConfirmedDate] = useState("")
 
 const { categories, fetchCategories, hasAccess, fetchItems, items } = useGeneralUseItems();
 
-const [productSearch, setProductSearch] = useState("");
-
-const [selectedProduct, setSelectedProduct] = useState<GeneralUseItem>(); 
+const [generalUseSelections, setGeneralUseSelections] = useState<
+  Record<number, GeneralUseSelection>
+>({})
 
 const [isDatePickerOpen, setIsDatePickerOpen] = useState(false)
 const [calendarMonth, setCalendarMonth] = useState(() =>
@@ -448,49 +462,139 @@ const successMessage = "la confirmation de prix a bien été envoyée"
   </dl>
 
   <div className="mt-5 flex flex-col gap-4">
-    {purchaseItems.map((item) => (
-      <div
-        key={item.id}
-        className="rounded-xl border border-secondary/15 bg-white p-4 shadow-sm"
-      >
+    {purchaseItems.map((item) => {
+      const generalUseSelection = generalUseSelections[item.id]
+      const categoryInputId = `category-${item.id}`
+      const categoryListId = `categories-list-${item.id}`
+      const productInputId = `product-${item.id}`
+      const productListId = `products-list-${item.id}`
+
+      return (
+        <div
+          key={item.id}
+          className="rounded-xl border border-secondary/15 bg-white p-4 shadow-sm"
+        >
         <div className="flex min-w-0 flex-col gap-2">
           <p className="text-sm font-black uppercase tracking-[0.12em] text-secondary">
             Article {item.item_index}
           </p>
 
 
-{ hasAccess ? (<label htmlFor="products" className="flex flex-col" >
-  Liste de produits 
-  {selectedProduct && selectedProduct.category_description && <span>{selectedProduct.category_description}</span>}
-  <input 
-  className="border  rounded-sm border-secondary/20 shadow-sm text-sm py-2 px-3"
-  type="search"
-  list="products-list" 
-  name="products" 
-  id="products"
-  value={productSearch}
-  placeholder={item.description}
-  onChange={(event) => {
-    const search = event.target.value
-    const match = items.find((item) => item.description.toLocaleLowerCase("fr") ===
-  search.toLocaleLowerCase("fr"))
-    setProductSearch(search);
-    setSelectedProduct(match ? match : undefined)
-  }}
-   />
-          <datalist id="products-list">
-            {items.map((item) => (
-              <option key={item.id} value={item.description} />
-            ))}
-          </datalist>
-   <input type="hidden" name="selectedProduct" value={selectedProduct?.description}  />
-  </label> ):
-  
-  (
-    <span>{item.description}</span>
-  )
+          {hasAccess ? (
+            <div className="grid gap-3 tablet:grid-cols-2">
+              <label
+                htmlFor={categoryInputId}
+                className="flex flex-col gap-2 text-sm font-bold text-slate-700"
+              >
+                Catégorie
+                <input
+                  className="rounded-sm border border-secondary/20 px-3 py-2 text-sm shadow-sm"
+                  type="search"
+                  list={categoryListId}
+                  name={`categories[${item.id}]`}
+                  id={categoryInputId}
+                  value={generalUseSelection?.categorySearch ?? ""}
+                  placeholder="Choisir une catégorie"
+                  onChange={(event) => {
+                    const categorySearch = event.target.value
+                    const normalizedSearch =
+                      normalizeGeneralUseDescription(categorySearch)
+                    const selectedCategory = categories.find(
+                      (category) =>
+                        normalizeGeneralUseDescription(category.description) ===
+                        normalizedSearch,
+                    )
 
-}       
+                    setGeneralUseSelections((previous) => ({
+                      ...previous,
+                      [item.id]: {
+                        ...previous[item.id],
+                        categorySearch,
+                        productSearch:
+                          previous[item.id]?.productSearch ?? "",
+                        selectedCategory,
+                      },
+                    }))
+                  }}
+                />
+                <datalist id={categoryListId}>
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.description} />
+                  ))}
+                </datalist>
+                <input
+                  type="hidden"
+                  name={`selectedCategory[${item.id}]`}
+                  value={generalUseSelection?.selectedCategory?.id ?? ""}
+                />
+              </label>
+
+              <label
+                htmlFor={productInputId}
+                className="flex flex-col gap-2 text-sm font-bold text-slate-700"
+              >
+                Liste de produits
+                <input
+                  className="rounded-sm border border-secondary/20 px-3 py-2 text-sm shadow-sm"
+                  type="search"
+                  list={productListId}
+                  name={`products[${item.id}]`}
+                  id={productInputId}
+                  value={generalUseSelection?.productSearch ?? ""}
+                  placeholder={item.description}
+                  onChange={(event) => {
+                    const productSearch = event.target.value
+                    const normalizedSearch =
+                      normalizeGeneralUseDescription(productSearch)
+                    const selectedProduct = items.find(
+                      (generalUseItem) =>
+                        normalizeGeneralUseDescription(
+                          generalUseItem.description,
+                        ) === normalizedSearch,
+                    )
+                    const selectedCategory = selectedProduct
+                      ? categories.find(
+                          (category) =>
+                            category.id === selectedProduct.category_id,
+                        )
+                      : undefined
+
+                    setGeneralUseSelections((previous) => ({
+                      ...previous,
+                      [item.id]: {
+                        ...previous[item.id],
+                        categorySearch: selectedProduct
+                          ? selectedCategory?.description ??
+                            selectedProduct.category_description ??
+                            ""
+                          : previous[item.id]?.categorySearch ?? "",
+                        productSearch,
+                        selectedCategory: selectedProduct
+                          ? selectedCategory
+                          : previous[item.id]?.selectedCategory,
+                        selectedProduct,
+                      },
+                    }))
+                  }}
+                />
+                <datalist id={productListId}>
+                  {items.map((generalUseItem) => (
+                    <option
+                      key={generalUseItem.id}
+                      value={generalUseItem.description}
+                    />
+                  ))}
+                </datalist>
+                <input
+                  type="hidden"
+                  name={`selectedProduct[${item.id}]`}
+                  value={generalUseSelection?.selectedProduct?.id ?? ""}
+                />
+              </label>
+            </div>
+          ) : (
+            <span>{item.description}</span>
+          )}
 
           
 
@@ -542,8 +646,9 @@ const successMessage = "la confirmation de prix a bien été envoyée"
             </div>
           </dl>
         </div>
-      </div>
-    ))}
+        </div>
+      )
+    })}
   </div>
 </div>
          <div className="grid gap-4">
