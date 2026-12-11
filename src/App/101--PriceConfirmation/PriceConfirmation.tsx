@@ -30,6 +30,7 @@ import {
   type GeneralUseCategory,
   type GeneralUseItem,
 } from "../../Contexts/GeneralUseItemsContext"
+import { useSuppliers } from "../../Contexts/SuppliersContext"
 
 
 
@@ -78,6 +79,11 @@ const {
   fetchItems,
   items,
 } = useGeneralUseItems();
+
+const {
+  suppliers,
+  fetchSuppliers
+} = useSuppliers();
 
 const [generalUseSelections, setGeneralUseSelections] = useState<
   Record<number, GeneralUseSelection>

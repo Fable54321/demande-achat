@@ -13,6 +13,7 @@ import { EditablePurchaseRequestProvider } from './Contexts/EditablePurchaseRequ
 import ReceiptVouchersCreation from './App/105--ReceiptVouchersCreation/ReceiptVouchersCreation';
 import { ReceiptVoucherProvider } from './Contexts/ReceiptVoucherContext';
 import { GeneralUseItemsProvider } from './Contexts/GeneralUseItemsContext';
+import { SuppliersProvider } from './Contexts/SuppliersContext';
 
 
 const router = createBrowserRouter([
@@ -31,7 +32,9 @@ const router = createBrowserRouter([
     path: "/requete/:purchaseRequestId/validation-prix/:token",
     element:
    <GeneralUseItemsProvider> 
+    <SuppliersProvider>
      <PriceConfirmation />
+     </SuppliersProvider>
 </GeneralUseItemsProvider>
   },
   {
