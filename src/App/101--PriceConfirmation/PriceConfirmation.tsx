@@ -912,7 +912,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
               }))
             }
             placeholder={item.requested_supplier || "Optionnel"}
-            className="h-12 rounded-lg border border-secondary/20 bg-white px-3 text-sm font-semibold text-slate-800 shadow-sm outline-none transition focus:border-secondary focus:ring-4 focus:ring-primary/20"
+            className="rounded-sm border border-secondary/20 px-3 py-2 text-sm shadow-sm"
           />
         </label>
 
@@ -924,71 +924,9 @@ const successMessage = "la confirmation de prix a bien été envoyée"
   </div>
 </div>
          <div className="grid gap-4">
-  <div className="flex items-start gap-3 rounded-lg border border-secondary/15 bg-tertiary/70 px-4 py-3 text-sm leading-6 text-slate-600">
-    <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-secondary/10 text-secondary">
-      i
-    </span>
+ 
 
-    <p>
-      Les champs ci-dessous sont optionnels. Laissez le prix vide pour confirmer
-      le prix demandé pour l'article.
-    </p>
-  </div>
-
-  {purchaseItems.map((item) => (
-    <div
-      key={item.id}
-      className="rounded-xl border border-secondary/15 bg-white p-4 shadow-sm"
-    >
-      <p className="mb-3 font-black text-secondary">
-        Article {item.item_index}
-      </p>
-
-      <div className="grid gap-4 tablet:grid-cols-2">
-        <label className="flex flex-col gap-2 text-sm font-bold text-slate-700">
-          Prix unitaire différent
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={confirmedUnitPrices[item.id] ?? ""}
-            onChange={(e) =>
-              setConfirmedUnitPrices((prev) => ({
-                ...prev,
-                [item.id]: e.target.value,
-              }))
-            }
-            placeholder={
-              item.requested_unit_price !== null
-                ? String(item.requested_unit_price)
-                : "Ex: 25.00"
-            }
-            className="h-12 rounded-lg border border-secondary/20 bg-white px-3 text-sm font-semibold text-slate-800 shadow-sm outline-none transition focus:border-secondary focus:ring-4 focus:ring-primary/20"
-          />
-          <span className="text-xs font-normal text-slate-500">
-            Laissez vide pour confirmer le prix demandé.
-          </span>
-        </label>
-
-        <label className="flex flex-col gap-2 text-sm font-bold text-slate-700">
-          Fournisseur potentiel trouvé
-          <input
-            type="text"
-            list="supplier-options"
-            value={confirmedSuppliers[item.id] ?? ""}
-            onChange={(e) =>
-              setConfirmedSuppliers((prev) => ({
-                ...prev,
-                [item.id]: e.target.value,
-              }))
-            }
-            placeholder={item.requested_supplier || "Optionnel"}
-            className="h-12 rounded-lg border border-secondary/20 bg-white px-3 text-sm font-semibold text-slate-800 shadow-sm outline-none transition focus:border-secondary focus:ring-4 focus:ring-primary/20"
-          />
-        </label>
-      </div>
-    </div>
-  ))}
+ 
 </div>
 <div className="flex flex-col gap-2 text-sm font-bold text-slate-700" ref={datePickerRef}>
   <span>Changement de la date</span>
