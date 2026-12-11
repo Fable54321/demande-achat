@@ -106,7 +106,8 @@ const [isOverlayOpen, setIsOverlayOpen] = useState(false);
 useEffect(() => {
   void fetchCategories().catch()
   void fetchItems().catch()
-},[fetchCategories, fetchItems])
+  void fetchSuppliers().catch()
+},[fetchCategories, fetchItems, fetchSuppliers])
 
 const {
   error,
@@ -517,6 +518,11 @@ const successMessage = "la confirmation de prix a bien été envoyée"
         onSubmit={handleSubmit}
         className="mx-auto flex w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-secondary/15 bg-white shadow-2xl shadow-secondary/10"
       >
+        <datalist id="supplier-options">
+          {suppliers.map((supplier) => (
+            <option key={supplier.id} value={supplier.name} />
+          ))}
+        </datalist>
         <div className="relative overflow-hidden border-b border-secondary/15 bg-[#eef4e8] px-5 py-5 shadow-[inset_0_-1px_0_rgba(75,115,18,0.08)] tablet:px-8">
           <div className="flex flex-col gap-4 tablet:flex-row tablet:items-center tablet:justify-between">
             <div className="flex items-center gap-4">
@@ -712,7 +718,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
                   htmlFor={productInputId}
                   className="flex flex-col gap-2 text-sm font-bold text-slate-700"
                 >
-                  Liste de produits
+                  Liste d'articles
                   <input
                     className="rounded-sm border border-secondary/20 px-3 py-2 text-sm shadow-sm"
                     type="search"
@@ -897,6 +903,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
           Fournisseur potentiel trouvé
           <input
             type="text"
+            list="supplier-options"
             value={confirmedSuppliers[item.id] ?? ""}
             onChange={(e) =>
               setConfirmedSuppliers((prev) => ({
@@ -967,6 +974,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
           Fournisseur potentiel trouvé
           <input
             type="text"
+            list="supplier-options"
             value={confirmedSuppliers[item.id] ?? ""}
             onChange={(e) =>
               setConfirmedSuppliers((prev) => ({
