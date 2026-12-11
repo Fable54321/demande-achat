@@ -600,6 +600,13 @@ const successMessage = "la confirmation de prix a bien été envoyée"
       const categoryListId = `categories-list-${item.id}`
       const productInputId = `product-${item.id}`
       const productListId = `products-list-${item.id}`
+      const productsForSelectedCategory = generalUseSelection?.selectedCategory
+        ? items.filter(
+            (generalUseItem) =>
+              generalUseItem.category_id ===
+              generalUseSelection.selectedCategory?.id,
+          )
+        : items
 
       return (
         <div
@@ -639,17 +646,30 @@ const successMessage = "la confirmation de prix a bien été envoyée"
                           ) === normalizedSearch,
                       )
 
-                      setGeneralUseSelections((previous) => ({
-                        ...previous,
-                        [item.id]: {
-                          ...previous[item.id],
-                          categorySearch,
-                          creationError: undefined,
-                          productSearch:
-                            previous[item.id]?.productSearch ?? "",
-                          selectedCategory,
-                        },
-                      }))
+                      setGeneralUseSelections((previous) => {
+                        const previousSelection = previous[item.id]
+                        const selectedProduct =
+                          previousSelection?.selectedProduct
+                        const keepsSelectedProduct =
+                          !selectedProduct ||
+                          selectedProduct.category_id === selectedCategory?.id
+
+                        return {
+                          ...previous,
+                          [item.id]: {
+                            ...previousSelection,
+                            categorySearch,
+                            creationError: undefined,
+                            productSearch: keepsSelectedProduct
+                              ? previousSelection?.productSearch ?? ""
+                              : "",
+                            selectedCategory,
+                            selectedProduct: keepsSelectedProduct
+                              ? selectedProduct
+                              : undefined,
+                          },
+                        }
+                      })
                     }}
                   />
                   <datalist id={categoryListId}>
@@ -696,7 +716,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
                       const productSearch = event.target.value
                       const normalizedSearch =
                         normalizeGeneralUseDescription(productSearch)
-                      const selectedProduct = items.find(
+                      const selectedProduct = productsForSelectedCategory.find(
                         (generalUseItem) =>
                           normalizeGeneralUseDescription(
                             generalUseItem.description,
@@ -729,7 +749,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
                     }}
                   />
                   <datalist id={productListId}>
-                    {items.map((generalUseItem) => (
+                    {productsForSelectedCategory.map((generalUseItem) => (
                       <option
                         key={generalUseItem.id}
                         value={generalUseItem.description}
