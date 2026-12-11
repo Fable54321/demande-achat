@@ -127,6 +127,7 @@ export interface CreatePurchaseRequestPayload {
 
 export interface BuyerValidationItemPayload {
   id: number
+  description?: string
   buyer_confirmed_unit_price?: number | string | null
   buyer_confirmed_supplier?: string | null
 }

@@ -461,12 +461,17 @@ const payload = {
   direct_approval_requested:
     canRequestDirectApproval && directApprovalRequested && !!directApprovalApprover,
   direct_approval_approver: directApprovalApprover,
-  items: purchaseItems.map((item) => ({
-    id: item.id,
-    buyer_confirmed_unit_price:
-      getConfirmedUnitPricePayloadForItem(item),
-    buyer_confirmed_supplier: getConfirmedSupplierForItem(item),
-  })),
+  items: purchaseItems.map((item) => {
+    const selectedProduct = generalUseSelections[item.id]?.selectedProduct
+
+    return {
+      id: item.id,
+      ...(selectedProduct && { description: selectedProduct.description }),
+      buyer_confirmed_unit_price:
+        getConfirmedUnitPricePayloadForItem(item),
+      buyer_confirmed_supplier: getConfirmedSupplierForItem(item),
+    }
+  }),
 }
 
   const updatedRequest = await validateBuyerPrice(Number(id), token, payload)
