@@ -474,6 +474,7 @@ const payload = {
 
     return {
       id: item.id,
+      inventory_item_id: selectedProduct?.id ?? item.item_id ?? null,
       ...(selectedProduct && { description: selectedProduct.description }),
       buyer_confirmed_unit_price:
         getConfirmedUnitPricePayloadForItem(item),

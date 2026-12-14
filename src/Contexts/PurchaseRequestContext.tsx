@@ -30,6 +30,7 @@ interface PurchaseRequestFormTokenResponse {
 export interface PurchaseRequestItem {
   id: number
   purchase_request_id: number
+  item_id: number | null
   item_index: number
 
   description: string
@@ -127,6 +128,7 @@ export interface CreatePurchaseRequestPayload {
 
 export interface BuyerValidationItemPayload {
   id: number
+  inventory_item_id?: number | null
   description?: string
   buyer_confirmed_unit_price?: number | string | null
   buyer_confirmed_supplier?: string | null
