@@ -69,10 +69,11 @@ export interface PurchaseOrderItem {
   id: number
   purchase_order_id: number
   purchase_request_item_id: number
+  inventory_item_id?: number | null
 
   ordered_quantity: number
-  final_unit_price: number | null
-  final_total_price: number | null
+  final_unit_price: number | string | null
+  final_total_price: number | string | null
 
   item_code: string | null
   number_of_pallets: number | null
@@ -86,13 +87,17 @@ export interface PurchaseOrderItem {
 
 export interface PurchaseOrderItemPayload {
   purchase_request_item_id: number
-  ordered_quantity: number
+  inventory_item_id?: number | null
 
+  ordered_quantity: number
   final_unit_price?: number | null
   final_total_price?: number | null
+
   item_code?: string | null
   item_description?: string | null
   ordered_unit?: string | null
+  number_of_pallets?: number | null
+  location?: string | null
 }
 
 export interface CreatePurchaseOrderPayload {
