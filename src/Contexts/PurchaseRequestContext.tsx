@@ -20,6 +20,7 @@ export type PurchaseRequestStatus =
   | "purchased"
   | "partially_received"
   | "received"
+  | "completed"
   | "cancelled"
 
 interface PurchaseRequestFormTokenResponse {
@@ -39,13 +40,13 @@ export interface PurchaseRequestItem {
   quantity: number
   quantity_format: string | null
 
-  requested_unit_price: number | null
-  requested_total_price: number | null
+  requested_unit_price: number | string | null
+  requested_total_price: number |  string | null
   requested_supplier: string | null
   product_link: string | null
 
-  buyer_confirmed_unit_price: number | null
-  buyer_confirmed_total_price: number | null
+  buyer_confirmed_unit_price: number | string | null
+  buyer_confirmed_total_price: number | string | null
   buyer_confirmed_supplier: string | null
 
   status: PurchaseRequestStatus | string
