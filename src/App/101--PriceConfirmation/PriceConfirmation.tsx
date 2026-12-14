@@ -103,11 +103,18 @@ const [isOverlayOpen, setIsOverlayOpen] = useState(false);
 }>()
 
 
+
+
+
 useEffect(() => {
   void fetchCategories().catch()
   void fetchItems().catch()
   void fetchSuppliers().catch()
 },[fetchCategories, fetchItems, fetchSuppliers])
+
+useEffect(() => {
+  console.log(items);
+},[items])
 
 const {
   error,

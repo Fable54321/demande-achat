@@ -35,7 +35,7 @@ export interface GeneralUseItem {
   category_id: number;
   tag_id: number | null;
   description: string;
-  is_Active: boolean;
+  is_active: boolean;
   category_description?: string;
   tag_description?: string | null;
   created_at: string;
@@ -145,7 +145,7 @@ const fetchItems = useCallback(async () => {
   );
 
   const activeItems = (data ?? []).filter(
-    (item) => item.is_Active !== false
+    (item) => item.is_active !== false
   );
 
   setItems(sortByDescription(activeItems));
