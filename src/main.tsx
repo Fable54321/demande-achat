@@ -43,7 +43,11 @@ const router = createBrowserRouter([
   }, 
   {
     path: "/requete/:id/acheter/:token",
-    element: <BuyingProcess />
+    element: (
+      <GeneralUseItemsProvider>
+        <BuyingProcess />
+      </GeneralUseItemsProvider>
+    ),
   },
   {
     path: "/requete/:id/reception/:token",

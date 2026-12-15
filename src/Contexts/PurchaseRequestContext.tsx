@@ -35,6 +35,7 @@ export interface PurchaseRequestItem {
   item_index: number
 
   description: string
+  catalog_description?: string | null
   reason: string | null
 
   quantity: number
@@ -130,7 +131,6 @@ export interface CreatePurchaseRequestPayload {
 export interface BuyerValidationItemPayload {
   id: number
   inventory_item_id?: number | null
-  description?: string
   buyer_confirmed_unit_price?: number | string | null
   buyer_confirmed_supplier?: string | null
 }

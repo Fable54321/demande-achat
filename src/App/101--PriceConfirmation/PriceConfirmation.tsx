@@ -112,10 +112,6 @@ useEffect(() => {
   void fetchSuppliers().catch()
 },[fetchCategories, fetchItems, fetchSuppliers])
 
-useEffect(() => {
-  console.log(items);
-},[items])
-
 const {
   error,
   getPurchaseRequestByToken,
@@ -152,7 +148,40 @@ const neededByDate =
   )?.needed_by_date?.slice(0, 10) ?? null
 const neededByDateLabel = neededByDate ? formatSelectedDate(neededByDate) : null
 
-const purchaseItems = selectedPurchaseRequest?.items ?? []
+const purchaseItems = useMemo(
+  () => selectedPurchaseRequest?.items ?? [],
+  [selectedPurchaseRequest],
+)
+
+useEffect(() => {
+  if (purchaseItems.length === 0 || items.length === 0) return
+
+  setGeneralUseSelections((previous) => {
+    let changed = false
+    const next = { ...previous }
+
+    for (const requestItem of purchaseItems) {
+      if (next[requestItem.id] || requestItem.item_id === null) continue
+
+      const product = items.find((item) => item.id === requestItem.item_id)
+      if (!product) continue
+
+      const category = categories.find(
+        (candidate) => candidate.id === product.category_id,
+      )
+
+      next[requestItem.id] = {
+        categorySearch: category?.description ?? product.category_description ?? "",
+        productSearch: product.description,
+        selectedCategory: category,
+        selectedProduct: product,
+      }
+      changed = true
+    }
+
+    return changed ? next : previous
+  })
+}, [categories, items, purchaseItems])
 
 const getItemQuantityLabel = (item: (typeof purchaseItems)[number]) => {
   const quantity = item.quantity ?? "Non indiquée"
@@ -482,7 +511,6 @@ const payload = {
     return {
       id: item.id,
       inventory_item_id: selectedProduct?.id ?? item.item_id ?? null,
-      ...(selectedProduct && { description: selectedProduct.description }),
       buyer_confirmed_unit_price:
         getConfirmedUnitPricePayloadForItem(item),
       buyer_confirmed_supplier: getConfirmedSupplierForItem(item),
@@ -641,6 +669,15 @@ const successMessage = "la confirmation de prix a bien été envoyée"
             Article {item.item_index}
           </p>
 
+          <div className="rounded-lg border border-secondary/10 bg-tertiary/50 px-3 py-2">
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-secondary">
+              Description originale du demandeur
+            </p>
+            <p className="mt-1 whitespace-pre-wrap text-slate-900 wrap-anywhere">
+              {item.description || "Non indiquée"}
+            </p>
+          </div>
+
 
           {hasAccess ? (
             <div className="grid gap-3 tablet:grid-cols-2">
@@ -726,7 +763,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
                   htmlFor={productInputId}
                   className="flex flex-col gap-2 text-sm font-bold text-slate-700"
                 >
-                  Liste d'articles
+                  Nom de l'article au catalogue
                   <input
                     className="rounded-sm border border-secondary/20 px-3 py-2 text-sm shadow-sm"
                     type="search"
@@ -734,7 +771,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
                     name={`products[${item.id}]`}
                     id={productInputId}
                     value={generalUseSelection?.productSearch ?? ""}
-                    placeholder={item.description}
+                    placeholder="Rechercher ou créer un nom d'article..."
                     onChange={(event) => {
                       const productSearch = event.target.value
                       const normalizedSearch =
@@ -820,9 +857,7 @@ const successMessage = "la confirmation de prix a bien été envoyée"
                 </p>
               )}
             </div>
-          ) : (
-            <span>{item.description}</span>
-          )}
+          ) : null}
 
           
 

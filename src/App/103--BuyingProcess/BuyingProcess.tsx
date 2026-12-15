@@ -7,6 +7,7 @@ import {
   type Supplier,
 } from "../../Contexts/BuyingContext"
 import type { PurchaseRequestItem } from "../../Contexts/PurchaseRequestContext"
+import { useGeneralUseItems } from "../../Contexts/GeneralUseItemsContext"
 import SuccesOverlay from "../SuccesOverlay"
 import vegibecLogo from "../../assets/vegibec.png"
 import {
@@ -39,7 +40,21 @@ type CreatedPurchaseOrderJournalEntry = {
   pdfs: Array<{ language: "fr" | "en"; url: string }>
 }
 
+type CatalogSelection = {
+  search: string
+  categoryId: number | null
+  selectedId?: number
+}
+
+const normalizeCatalogDescription = (value: string) =>
+  value.trim().toLocaleLowerCase("fr-CA")
+
 type PurchaseOrderDocumentProps = {
+  catalogSelections: Record<number, CatalogSelection | undefined>
+  onCatalogSelection: (requestItemId: number, selection: CatalogSelection) => void
+  onCreateCatalogItem: (requestItemId: number, selection: CatalogSelection) => Promise<void>
+  creatingCatalogItemId: number | null
+  submitting: boolean
   group: PurchaseOrderGroupForm
   groupIndex: number
   groupsCount: number
@@ -144,7 +159,17 @@ const PurchaseOrderDocument = ({
   requestReference,
   onChange,
   onRemove,
+  catalogSelections,
+  onCatalogSelection,
+  onCreateCatalogItem,
+  creatingCatalogItemId,
+  submitting,
 }: PurchaseOrderDocumentProps) => {
+  const { categories, items: catalogItems, hasAccess, loading: catalogLoading } = useGeneralUseItems()
+  const activeCatalogItems = useMemo(
+    () => catalogItems.filter((item) => item.is_active !== false),
+    [catalogItems],
+  )
   const selectedItemIds = useMemo(
     () => new Set(group.items.map((item) => item.purchase_request_item_id)),
     [group.items],
@@ -567,6 +592,11 @@ const PurchaseOrderDocument = ({
         <div className="mt-3 grid gap-2">
           {requestItems.map((requestItem) => {
             const selected = selectedItemIds.has(requestItem.id)
+            const catalogItem = catalogItems.find(
+              (candidate) => candidate.id === requestItem.item_id,
+            )
+            const catalogName =
+              catalogItem?.description ?? requestItem.catalog_description
 
             return (
               <label
@@ -581,8 +611,15 @@ const PurchaseOrderDocument = ({
                 />
                 <div className="min-w-0">
                   <p className="font-semibold text-slate-900 wrap-anywhere">
-                    {requestItem.description}
+                    {catalogName ?? requestItem.description}
                   </p>
+                  {catalogName &&
+                    catalogName.trim().toLocaleLowerCase("fr-CA") !==
+                      requestItem.description.trim().toLocaleLowerCase("fr-CA") && (
+                      <p className="text-sm text-slate-500 wrap-anywhere">
+                        Demandé : {requestItem.description}
+                      </p>
+                    )}
                   <p className="text-sm text-slate-600">
                     Quantité restante: {requestItem.remaining_quantity ?? requestItem.quantity}{" "}
                     {requestItem.quantity_format ?? ""}
@@ -626,6 +663,23 @@ const PurchaseOrderDocument = ({
                   toNumber(item.ordered_quantity) * toNumber(item.final_unit_price),
                 )
 
+              const requestItemId = item.purchase_request_item_id
+              const requestItem = requestItems.find((candidate) => candidate.id === requestItemId)
+              const existingId = requestItem?.item_id ?? null
+              const existingCatalogItem = catalogItems.find((candidate) => candidate.id === existingId)
+              const selection = catalogSelections[requestItemId]
+              const search = selection?.search ?? existingCatalogItem?.description ?? ""
+              const selectedId = selection ? selection.selectedId : existingId
+              const categoryId = selection ? selection.categoryId : existingCatalogItem?.category_id ?? null
+              const exactMatches = activeCatalogItems.filter((candidate) =>
+                normalizeCatalogDescription(candidate.description) === normalizeCatalogDescription(search),
+              )
+              const categoryMatches = exactMatches.filter((candidate) =>
+                categoryId === null || candidate.category_id === categoryId,
+              )
+              const listId = `buying-catalog-${group.localId}-${requestItemId}`
+              const catalogDisabled = catalogLoading || submitting || creatingCatalogItemId !== null
+
               return (
                 <tr key={item.purchase_request_item_id} className="align-top">
                   <td className="border border-[#d2dfd2] p-2">
@@ -642,6 +696,17 @@ const PurchaseOrderDocument = ({
                   </td>
 
                   <td className="border border-[#d2dfd2] p-2">
+                    <div className="mb-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2">
+                      <p className="text-[0.68rem] font-bold uppercase tracking-[0.08em] text-slate-500">
+                        Description originale du demandeur
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap text-sm text-slate-800 wrap-anywhere">
+                        {requestItem?.description || "Non indiquée"}
+                      </p>
+                    </div>
+                    <label className="mb-1 block text-xs font-bold text-[#1f6b24]">
+                      Description sur le bon de commande
+                    </label>
                     <textarea
                       value={item.item_description}
                       onChange={(event) =>
@@ -652,6 +717,87 @@ const PurchaseOrderDocument = ({
                       }
                       className={`min-h-16 w-full resize-none ${purchaseOrderTableFieldClass}`}
                     />
+                    {hasAccess && (
+                      <div className="mt-2 flex flex-col gap-2">
+                        <label htmlFor={listId + "-input"} className="text-xs font-bold text-[#1f6b24]">
+                          Nom interne au catalogue
+                        </label>
+                        <input
+                          id={listId + "-input"}
+                          type="search"
+                          list={listId}
+                          value={search}
+                          autoComplete="off"
+                          disabled={catalogDisabled}
+                          placeholder="Rechercher ou saisir un article..."
+                          className={`w-full ${purchaseOrderTableFieldClass}`}
+                          onChange={(event) => {
+                            const value = event.target.value
+                            const matches = activeCatalogItems.filter((candidate) =>
+                              normalizeCatalogDescription(candidate.description) === normalizeCatalogDescription(value),
+                            )
+                            const match = matches.length === 1 ? matches[0] : undefined
+                            onCatalogSelection(requestItemId, {
+                              search: value,
+                              categoryId: match?.category_id ?? null,
+                              ...(match ? { selectedId: match.id } : {}),
+                            })
+                          }}
+                        />
+                        <datalist id={listId}>
+                          {activeCatalogItems.map((candidate) => (
+                            <option key={candidate.id} value={candidate.description} label={candidate.category_description ?? ""} />
+                          ))}
+                        </datalist>
+                        {selectedId != null ? (
+                          <p className="text-xs font-semibold text-green-700">
+                            ✓ Article associé au catalogue
+                          </p>
+                        ) : search.trim() && !catalogLoading ? (
+                          <>
+                            <select
+                              value={categoryId ?? ""}
+                              disabled={catalogDisabled}
+                              aria-label="Catégorie de l'article"
+                              className={`w-full ${purchaseOrderTableFieldClass}`}
+                              onChange={(event) => onCatalogSelection(requestItemId, {
+                                search,
+                                categoryId: event.target.value ? Number(event.target.value) : null,
+                              })}
+                            >
+                              <option value="">Choisir une catégorie</option>
+                              {categories.map((category) => (
+                                <option key={category.id} value={category.id}>{category.description}</option>
+                              ))}
+                            </select>
+                            {categoryMatches.map((candidate) => (
+                              <button key={candidate.id} type="button" disabled={catalogDisabled}
+                                className="rounded-lg border border-secondary/25 px-3 py-2 text-sm text-secondary"
+                                onClick={() => onCatalogSelection(requestItemId, {
+                                  search: candidate.description,
+                                  categoryId: candidate.category_id,
+                                  selectedId: candidate.id,
+                                })}>
+                                Sélectionner {candidate.description} — {candidate.category_description ?? categories.find((category) => category.id === candidate.category_id)?.description ?? candidate.category_id}{candidate.tag_description ? ` — ${candidate.tag_description}` : ""} (#{candidate.id})
+                              </button>
+                            ))}
+                            {!exactMatches.some((candidate) => candidate.category_id === categoryId) && (
+                              <button
+                                type="button"
+                                disabled={!categoryId || catalogDisabled}
+                                onClick={() => void onCreateCatalogItem(requestItemId, { search, categoryId })}
+                                className="min-h-10 rounded-lg border border-secondary/25 bg-white px-3 text-sm font-bold text-secondary hover:bg-secondary hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {creatingCatalogItemId === requestItemId ? "Ajout en cours..." : `Ajouter « ${search.trim()} »`}
+                              </button>
+                            )}
+                            {existingId !== null && (
+                              <p className="text-xs text-slate-500">L'association actuelle sera conservée si aucun autre article n'est sélectionné.</p>
+                            )}
+                          </>
+                        ) : null}
+                      </div>
+                    )}
                   </td>
 
                   <td className="border border-[#d2dfd2] p-2">
@@ -756,6 +902,11 @@ const BuyingProcess = () => {
     createPurchaseOrder,
   } = useBuying()
 
+  const { items: catalogItems, createItem, hasAccess } = useGeneralUseItems()
+  const [catalogSelections, setCatalogSelections] = useState<Record<number, CatalogSelection | undefined>>({})
+  const [creatingCatalogItemId, setCreatingCatalogItemId] = useState<number | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
   const [groups, setGroups] = useState<PurchaseOrderGroupForm[]>([
     createEmptyGroup(),
   ])
@@ -774,6 +925,8 @@ const BuyingProcess = () => {
     if (!id || !token) return
 
     let cancelled = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCatalogSelections({})
 
     fetchBuyingRequestByToken(Number(id), token).then((request) => {
       if (cancelled || !request) return
@@ -928,7 +1081,33 @@ const BuyingProcess = () => {
     )
   }
 
+  const updateCatalogSelection = (requestItemId: number, selection: CatalogSelection) => {
+    setCatalogSelections((previous) => ({ ...previous, [requestItemId]: selection }))
+  }
+
+  const handleCreateCatalogItem = async (requestItemId: number, selection: CatalogSelection) => {
+    const description = selection.search.trim()
+    const categoryId = selection.categoryId
+    if (!hasAccess || !description || !categoryId || creatingCatalogItemId !== null || submitting) return
+    setCreatingCatalogItemId(requestItemId)
+    setSubmitError(null)
+    try {
+      const matches = catalogItems.filter((candidate) =>
+        candidate.is_active !== false && candidate.category_id === categoryId &&
+        normalizeCatalogDescription(candidate.description) === normalizeCatalogDescription(description),
+      )
+      if (matches.length > 1) throw new Error("Sélectionnez l'article existant correspondant.")
+      const catalogItem = matches[0] ?? await createItem(categoryId, null, description)
+      updateCatalogSelection(requestItemId, { search: catalogItem.description, categoryId, selectedId: catalogItem.id })
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Impossible d'ajouter l'article au catalogue.")
+    } finally {
+      setCreatingCatalogItemId(null)
+    }
+  }
+
   const handleSubmit = async () => {
+    if (submitting || loading || creatingCatalogItemId !== null || submitSuccess) return
     setSubmitError(null)
     setSubmitSuccess(false)
     setCreatedPurchaseOrders([])
@@ -996,34 +1175,50 @@ const BuyingProcess = () => {
     }
 
     const createdOrders: CreatedPurchaseOrderJournalEntry[] = []
+    setSubmitting(true)
+    try {
+      for (const [index, group] of activeGroups.entries()) {
+        const isLastGroup = index === activeGroups.length - 1
+        const groupPurchaseMode =
+          purchaseMode === "full" && isLastGroup ? "full" : "partial"
+        const basePayload = buildCreatePurchaseOrderPayload(group, groupPurchaseMode)
+        const payload = {
+          ...basePayload,
+          items: basePayload.items.map((item) => {
+            const selectedId = catalogSelections[item.purchase_request_item_id]?.selectedId
+            return {
+              ...item,
+              ...(hasAccess && selectedId !== undefined
+                ? { inventory_item_id: selectedId }
+                : {}),
+            }
+          }),
+        }
+        const result = await createPurchaseOrder(Number(id), token, payload)
 
-    for (const [index, group] of activeGroups.entries()) {
-      const isLastGroup = index === activeGroups.length - 1
-      const groupPurchaseMode =
-        purchaseMode === "full" && isLastGroup ? "full" : "partial"
-      const payload = buildCreatePurchaseOrderPayload(group, groupPurchaseMode)
-      const result = await createPurchaseOrder(Number(id), token, payload)
+        if (!result) {
+          setSubmitError("Erreur lors de la création d'un bon d'achat.")
+          return
+        }
 
-      if (!result) {
-        setSubmitError("Erreur lors de la création d'un bon d'achat.")
-        return
+        createdOrders.push({
+          id: result.purchase_order.id,
+          reference: result.purchase_order.purchase_order_reference,
+          supplierName: result.purchase_order.supplier_name,
+          pdfs: getPurchaseOrderPdfs(result),
+        })
       }
 
-      createdOrders.push({
-        id: result.purchase_order.id,
-        reference: result.purchase_order.purchase_order_reference,
-        supplierName: result.purchase_order.supplier_name,
-        pdfs: getPurchaseOrderPdfs(result),
-      })
+      window.scrollTo({ top: 0, behavior: "smooth" })
+      setCreatedPurchaseOrders(createdOrders)
+      setSubmitSuccess(true)
+
+      redirectTimerRef.current = window.setTimeout(() => {
+        window.location.href = PURCHASE_TRACKING_URL
+      }, SUCCESS_REDIRECT_DELAY_MS)
+    } finally {
+      setSubmitting(false)
     }
-
-    window.scrollTo({ top: 0, behavior: "smooth" })
-    setCreatedPurchaseOrders(createdOrders)
-    setSubmitSuccess(true)
-
-    redirectTimerRef.current = window.setTimeout(() => {
-      window.location.href = PURCHASE_TRACKING_URL
-    }, SUCCESS_REDIRECT_DELAY_MS)
   }
 
   if (loading && !buyingRequest) {
@@ -1117,6 +1312,7 @@ const BuyingProcess = () => {
           </section>
         )}
 
+        <fieldset disabled={submitting || creatingCatalogItemId !== null || submitSuccess} className="min-w-0 space-y-5">
         {groups.map((group, index) => {
           return (
             <PurchaseOrderDocument
@@ -1126,6 +1322,11 @@ const BuyingProcess = () => {
               groupsCount={groups.length}
               suppliers={suppliers}
               requestItems={requestItems}
+              catalogSelections={catalogSelections}
+              onCatalogSelection={updateCatalogSelection}
+              onCreateCatalogItem={handleCreateCatalogItem}
+              creatingCatalogItemId={creatingCatalogItemId}
+              submitting={submitting}
               canRemove={groups.length > 1}
               requestReference={buyingRequest.request_reference ?? buyingRequest.id}
               onChange={(updatedGroup) =>
@@ -1143,6 +1344,7 @@ const BuyingProcess = () => {
         >
           + Ajouter un autre bon d'achat
         </button>
+        </fieldset>
 
         {purchaseOrderWarnings.length > 0 && (
           <section
@@ -1218,11 +1420,11 @@ const BuyingProcess = () => {
 
             <button
               type="button"
-              disabled={activeGroups.length === 0 || loading}
+              disabled={activeGroups.length === 0 || loading || submitting || creatingCatalogItemId !== null || submitSuccess}
               onClick={handleSubmit}
               className="cursor-pointer rounded-xl bg-[#4B7312] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {loading ? "Création..." : "Créer le ou les bons d'achat"}
+              {loading || submitting ? "Création..." : "Créer le ou les bons d'achat"}
             </button>
           </div>
         </section>

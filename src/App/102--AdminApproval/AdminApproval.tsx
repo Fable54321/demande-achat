@@ -288,10 +288,20 @@ const successMessage = adminDecision === "on_wait"
             </p>
 
             <p className="whitespace-pre-wrap text-slate-900 wrap-anywhere">
-              <span className="font-bold">Produit:</span>
+              <span className="font-bold">Article au catalogue:</span>
               <br />
-              {item.description || "Non indiqué"}
+              {item.catalog_description || item.description || "Non indiqué"}
             </p>
+
+            {item.catalog_description &&
+              item.catalog_description.trim().toLocaleLowerCase("fr-CA") !==
+                item.description.trim().toLocaleLowerCase("fr-CA") && (
+                <p className="whitespace-pre-wrap text-slate-700 wrap-anywhere">
+                  <span className="font-bold">Description originale du demandeur:</span>
+                  <br />
+                  {item.description}
+                </p>
+              )}
 
             {item.reason && (
               <p className="whitespace-pre-wrap text-slate-900 wrap-anywhere">
