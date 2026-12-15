@@ -88,7 +88,7 @@ const PurchaseOrderItemsPicker = ({
 
       <div className="min-w-0">
         <p className="whitespace-pre-wrap text-lg font-semibold text-slate-900 wrap-anywhere">
-          {requestItem.description}
+          {requestItem.catalog_description ?? "Article non attribué au catalogue"}
         </p>
 
         <p className="text-md text-slate-600 wrap-anywhere">

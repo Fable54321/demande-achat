@@ -62,6 +62,7 @@ type RequestItemWithReceiptDetails = {
   item_code?: string | null
   code?: string | null
   description: string
+  catalog_description?: string | null
   item_description?: string | null
   quantity: number
   ordered_quantity?: number | string | null
@@ -109,6 +110,7 @@ type PurchaseOrderItemSnapshot = {
   purchase_request_item_id?: number | string | null
   purchase_order_reference?: string | null
   item_code?: string | null
+  catalog_description?: string | null
   item_description?: string | null
   ordered_quantity?: number | string | null
   ordered_unit?: string | null
@@ -355,8 +357,8 @@ const createRequestItemFromReceiptDefault = (
       toOptionalNumber(item.purchase_order_item_id) ?? null,
     item_code: item.item_code ?? item.code ?? null,
     code: item.code ?? item.item_code ?? null,
-    description: item.item_description ?? item.description ?? "",
-    item_description: item.item_description ?? item.description ?? null,
+    description: item.item_description ?? "Article",
+    item_description: item.item_description ?? "Article",
     quantity: Number(orderedQuantity) || 0,
     ordered_quantity: orderedQuantity,
     quantity_format: item.ordered_unit ?? item.quantity_format ?? null,
@@ -375,7 +377,7 @@ const createRequestItemFromReceiptDefault = (
       purchase_order_id: item.purchase_order_id,
       purchase_request_item_id: item.purchase_request_item_id,
       item_code: item.item_code ?? item.code ?? null,
-      item_description: item.item_description ?? item.description ?? null,
+      item_description: item.item_description ?? "Article",
       ordered_quantity: orderedQuantity,
       ordered_unit: item.ordered_unit ?? item.quantity_format ?? null,
       remaining_quantity: item.remaining_quantity ?? item.received_quantity ?? null,
@@ -622,8 +624,7 @@ const createItemFromRequest = (
     description:
       purchaseOrderItem?.item_description ??
       item.item_description ??
-      item.description ??
-      "",
+      "Article",
     quantity: String(quantity),
     remaining_quantity: String(receivedQuantity),
     quantity_format:
@@ -1393,6 +1394,10 @@ const ReceiptVoucherDocument = ({
               requestItem,
               purchaseOrderItem,
             )
+            const displayName =
+              requestItem.catalog_description ??
+              purchaseOrderItem?.catalog_description ??
+              "Article non attribué au catalogue"
 
             return (
               <label
@@ -1412,7 +1417,7 @@ const ReceiptVoucherDocument = ({
                 />
                 <div className="min-w-0">
                   <p className="font-semibold text-slate-900 wrap-anywhere">
-                    {requestItemPreview.description}
+                    {displayName}
                   </p>
                   <p className="text-sm text-slate-600">
                     Quantité commandée: {requestItemPreview.quantity}{" "}
@@ -1463,8 +1468,15 @@ const ReceiptVoucherDocument = ({
               const existingId = requestItems.find((candidate) => candidate.id === requestItemId)?.item_id ?? null
               const existingCatalogItem = catalogItems.find((candidate) => candidate.id === existingId)
               const selection = catalogSelections[requestItemId]
-              const search = selection?.search ?? existingCatalogItem?.description ?? item.description
+              const search = selection?.search ?? existingCatalogItem?.description ?? ""
               const selectedId = selection ? selection.selectedId : existingId
+              const selectedCatalogItem = catalogItems.find(
+                (candidate) => candidate.id === selectedId,
+              )
+              const displayName =
+                selectedCatalogItem?.description ??
+                existingCatalogItem?.description ??
+                "Article non attribué au catalogue"
               const categoryId = selection?.categoryId ?? existingCatalogItem?.category_id ?? null
               const matches = activeCatalogItems.filter((candidate) =>
                 candidate.description.trim().toLocaleLowerCase("fr-CA") === search.trim().toLocaleLowerCase("fr-CA"),
@@ -1487,7 +1499,9 @@ const ReceiptVoucherDocument = ({
                 </td>
 
                 <td className="border border-[#d2dfd2] p-2">
-                  <p className="mb-2 text-sm font-semibold text-slate-700">{item.description}</p>
+                  <p className="mb-2 text-sm font-semibold text-slate-700">
+                    {displayName}
+                  </p>
                   {hasAccess && (
                     <div className="flex flex-col gap-2">
                       <input

@@ -132,7 +132,7 @@ export const createItemFormFromRequestItem = (
   ordered_quantity: String(item.remaining_quantity ?? item.quantity ?? ""),
   final_unit_price: "",
   item_code: "",
-  item_description: item.description ?? "",
+  item_description: item.catalog_description ?? "",
   ordered_unit: (item.quantity_format ?? "").slice(0, MAX_QUANTITY_FORMAT_LENGTH),
 })
 

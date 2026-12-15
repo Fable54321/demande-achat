@@ -611,15 +611,8 @@ const PurchaseOrderDocument = ({
                 />
                 <div className="min-w-0">
                   <p className="font-semibold text-slate-900 wrap-anywhere">
-                    {catalogName ?? requestItem.description}
+                    {catalogName ?? "Article non attribué au catalogue"}
                   </p>
-                  {catalogName &&
-                    catalogName.trim().toLocaleLowerCase("fr-CA") !==
-                      requestItem.description.trim().toLocaleLowerCase("fr-CA") && (
-                      <p className="text-sm text-slate-500 wrap-anywhere">
-                        Demandé : {requestItem.description}
-                      </p>
-                    )}
                   <p className="text-sm text-slate-600">
                     Quantité restante: {requestItem.remaining_quantity ?? requestItem.quantity}{" "}
                     {requestItem.quantity_format ?? ""}
@@ -696,14 +689,6 @@ const PurchaseOrderDocument = ({
                   </td>
 
                   <td className="border border-[#d2dfd2] p-2">
-                    <div className="mb-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2">
-                      <p className="text-[0.68rem] font-bold uppercase tracking-[0.08em] text-slate-500">
-                        Description originale du demandeur
-                      </p>
-                      <p className="mt-1 whitespace-pre-wrap text-sm text-slate-800 wrap-anywhere">
-                        {requestItem?.description || "Non indiquée"}
-                      </p>
-                    </div>
                     <label className="mb-1 block text-xs font-bold text-[#1f6b24]">
                       Description sur le bon de commande
                     </label>
