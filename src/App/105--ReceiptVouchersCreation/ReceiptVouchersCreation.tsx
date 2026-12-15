@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useParams } from "react-router-dom"
 import { useReceiptVoucher, type ReceiptVoucher } from "../../Contexts/ReceiptVoucherContext"
 import { useBuying, type Supplier } from "../../Contexts/BuyingContext"
+import { useGeneralUseItems } from "../../Contexts/GeneralUseItemsContext"
 import SuccesOverlay from "../SuccesOverlay"
 import vegibecLogo from "../../assets/vegibec.png"
 import {
@@ -52,6 +53,8 @@ type ReceiptVoucherGroupForm = {
 
 type RequestItemWithReceiptDetails = {
   id: number
+  item_id?: number | null
+  inventory_item_id?: number | null
   purchase_order_id?: number | string | null
   purchase_order_item_id?: number | null
   purchase_order_item?: PurchaseOrderItemSnapshot | null
@@ -156,7 +159,18 @@ type ReceiptVoucherRequestWithPurchaseOrder = {
   updated_at?: string | null
 }
 
+type CatalogSelection = {
+  search: string
+  categoryId: number | null
+  selectedId?: number
+}
+
 type ReceiptVoucherDocumentProps = {
+  catalogSelections: Record<number, CatalogSelection | undefined>
+  onCatalogSelection: (requestItemId: number, selection: CatalogSelection) => void
+  onCreateCatalogItem: (requestItemId: number, selection: CatalogSelection) => Promise<void>
+  creatingCatalogItemId: number | null
+  submitting: boolean
   group: ReceiptVoucherGroupForm
   groupIndex: number
   groupsCount: number
@@ -335,6 +349,7 @@ const createRequestItemFromReceiptDefault = (
 
   return {
     id: purchaseRequestItemId,
+    item_id: item.inventory_item_id ?? item.item_id,
     purchase_order_id: item.purchase_order_id,
     purchase_order_item_id:
       toOptionalNumber(item.purchase_order_item_id) ?? null,
@@ -382,7 +397,16 @@ const getReceiptVoucherRequestItems = (
   const defaultItems = request.receipt_voucher_defaults?.items ?? []
 
   return defaultItems.length > 0
-    ? defaultItems.map(createRequestItemFromReceiptDefault)
+    ? defaultItems.map((item) => {
+        const normalized = createRequestItemFromReceiptDefault(item)
+        const original = request.items?.find(
+          (candidate) => Number(candidate.id) === normalized.id,
+        )
+        return {
+          ...normalized,
+          item_id: normalized.item_id ?? original?.item_id ?? original?.inventory_item_id ?? null,
+        }
+      })
     : request.items ?? []
 }
 
@@ -907,6 +931,11 @@ const createGroupsFromRequest = (
 }
 
 const ReceiptVoucherDocument = ({
+  catalogSelections,
+  onCatalogSelection,
+  onCreateCatalogItem,
+  creatingCatalogItemId,
+  submitting,
   group,
   groupIndex,
   groupsCount,
@@ -918,6 +947,11 @@ const ReceiptVoucherDocument = ({
   onChange,
   onRemove,
 }: ReceiptVoucherDocumentProps) => {
+  const { categories, items: catalogItems, hasAccess, loading } = useGeneralUseItems()
+  const activeCatalogItems = useMemo(
+    () => catalogItems.filter((item) => item.is_active !== false),
+    [catalogItems],
+  )
   const selectedItemIds = useMemo(
     () => new Set(group.items.map(getReceiptItemKey)),
     [group.items],
@@ -1425,6 +1459,18 @@ const ReceiptVoucherDocument = ({
             {group.items.map((item) => {
               const itemKey = getReceiptItemKey(item)
               const isOverReceived = isOverReceiptItem(item)
+              const requestItemId = item.purchase_request_item_id
+              const existingId = requestItems.find((candidate) => candidate.id === requestItemId)?.item_id ?? null
+              const existingCatalogItem = catalogItems.find((candidate) => candidate.id === existingId)
+              const selection = catalogSelections[requestItemId]
+              const search = selection?.search ?? existingCatalogItem?.description ?? item.description
+              const selectedId = selection ? selection.selectedId : existingId
+              const categoryId = selection?.categoryId ?? existingCatalogItem?.category_id ?? null
+              const matches = activeCatalogItems.filter((candidate) =>
+                candidate.description.trim().toLocaleLowerCase("fr-CA") === search.trim().toLocaleLowerCase("fr-CA"),
+              )
+              const listId = `receipt-catalog-${group.localId}-${itemKey}`
+              const catalogDisabled = loading || submitting || creatingCatalogItemId !== null
 
               return (
               <tr key={itemKey} className="align-top">
@@ -1441,15 +1487,81 @@ const ReceiptVoucherDocument = ({
                 </td>
 
                 <td className="border border-[#d2dfd2] p-2">
-                  <textarea
-                    value={item.description}
-                    onChange={(event) =>
-                      updateItem(itemKey, {
-                        description: event.target.value,
-                      })
-                    }
-                    className={`min-h-16 w-full resize-none ${receiptVoucherTableFieldClass}`}
-                  />
+                  <p className="mb-2 text-sm font-semibold text-slate-700">{item.description}</p>
+                  {hasAccess && (
+                    <div className="flex flex-col gap-2">
+                      <input
+                        type="search"
+                        list={listId}
+                        value={search}
+                        autoComplete="off"
+                        disabled={catalogDisabled}
+                        aria-label="Article du catalogue"
+                        placeholder="Rechercher ou saisir un article..."
+                        className={`w-full ${receiptVoucherTableFieldClass}`}
+                        onChange={(event) => {
+                          const value = event.target.value
+                          const exact = activeCatalogItems.filter((candidate) =>
+                            candidate.description.trim().toLocaleLowerCase("fr-CA") === value.trim().toLocaleLowerCase("fr-CA"),
+                          )
+                          const match = exact.length === 1 ? exact[0] : undefined
+                          onCatalogSelection(requestItemId, {
+                            search: value,
+                            categoryId: match?.category_id ?? null,
+                            selectedId: match?.id,
+                          })
+                        }}
+                      />
+                      <datalist id={listId}>
+                        {activeCatalogItems.map((candidate) => (
+                          <option key={candidate.id} value={candidate.description} label={candidate.category_description ?? ""} />
+                        ))}
+                      </datalist>
+                      {selectedId != null ? (
+                        <p className="text-xs font-semibold text-green-700">✓ Article associé au catalogue</p>
+                      ) : search.trim() && !loading ? (
+                        <>
+                          <select
+                            value={categoryId ?? ""}
+                            disabled={catalogDisabled}
+                            aria-label="Catégorie de l'article"
+                            className={`w-full ${receiptVoucherTableFieldClass}`}
+                            onChange={(event) => onCatalogSelection(requestItemId, {
+                              search,
+                              categoryId: event.target.value ? Number(event.target.value) : null,
+                            })}
+                          >
+                            <option value="">Choisir une catégorie</option>
+                            {categories.map((category) => (
+                              <option key={category.id} value={category.id}>{category.description}</option>
+                            ))}
+                          </select>
+                          {matches.length > 0 ? (
+                            <div className="flex flex-col gap-1">
+                              {matches.filter((candidate) => categoryId === null || candidate.category_id === categoryId).map((candidate) => (
+                                <button key={candidate.id} type="button" disabled={catalogDisabled}
+                                  className="rounded-lg border border-secondary/25 px-3 py-2 text-sm text-secondary"
+                                  onClick={() => onCatalogSelection(requestItemId, { search: candidate.description, categoryId: candidate.category_id, selectedId: candidate.id })}>
+                                  Sélectionner {candidate.description} — {candidate.category_description ?? categories.find((category) => category.id === candidate.category_id)?.description ?? candidate.category_id}{candidate.tag_description ? ` — ${candidate.tag_description}` : ""} (#{candidate.id})
+                                </button>
+                              ))}
+                            </div>
+                          ) : null}
+                          {!matches.some((candidate) => candidate.category_id === categoryId) && (
+                            <button
+                              type="button"
+                              disabled={!categoryId || catalogDisabled}
+                              onClick={() => void onCreateCatalogItem(requestItemId, { search, categoryId })}
+                              className="min-h-10 rounded-lg border border-secondary/25 bg-white px-3 text-sm font-bold text-secondary hover:bg-secondary hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {creatingCatalogItemId === requestItemId ? "Ajout en cours..." : `Ajouter « ${search.trim()} »`}
+                            </button>
+                          )}
+                          {existingId !== null && <p className="text-xs text-slate-500">L'association actuelle sera conservée si aucun autre article n'est sélectionné.</p>}
+                        </>
+                      ) : null}
+                    </div>
+                  )}
                 </td>
 
                 <td className="border border-[#d2dfd2] p-2">
@@ -1583,6 +1695,10 @@ const ReceiptVoucherDocument = ({
 const ReceiptVouchersCreation = () => {
   const { id, token } = useParams<{ id: string; token: string }>()
   const { suppliers, fetchSuppliers } = useBuying()
+  const { items: catalogItems, createItem, hasAccess } = useGeneralUseItems()
+  const [catalogSelections, setCatalogSelections] = useState<Record<number, CatalogSelection | undefined>>({})
+  const [creatingCatalogItemId, setCreatingCatalogItemId] = useState<number | null>(null)
+  const [submitting, setSubmitting] = useState(false)
   const {
     receiptVoucherRequest,
     fetchReceiptVoucherRequestByToken,
@@ -1670,7 +1786,33 @@ const ReceiptVouchersCreation = () => {
     )
   }
 
+  const updateCatalogSelection = (requestItemId: number, selection: CatalogSelection) => {
+    setCatalogSelections((previous) => ({ ...previous, [requestItemId]: selection }))
+  }
+
+  const handleCreateCatalogItem = async (requestItemId: number, selection: CatalogSelection) => {
+    const description = selection.search.trim()
+    const categoryId = selection.categoryId
+    if (!hasAccess || !description || !categoryId || creatingCatalogItemId !== null || submitting) return
+    setCreatingCatalogItemId(requestItemId)
+    setSubmitError(null)
+    try {
+      const matches = catalogItems.filter((candidate) =>
+        candidate.is_active !== false && candidate.category_id === categoryId &&
+        candidate.description.trim().toLocaleLowerCase("fr-CA") === description.toLocaleLowerCase("fr-CA"),
+      )
+      if (matches.length > 1) throw new Error("Sélectionnez l'article existant correspondant.")
+      const catalogItem = matches[0] ?? await createItem(categoryId, null, description)
+      updateCatalogSelection(requestItemId, { search: catalogItem.description, categoryId, selectedId: catalogItem.id })
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Impossible d'ajouter l'article au catalogue.")
+    } finally {
+      setCreatingCatalogItemId(null)
+    }
+  }
+
   const handleSubmit = async () => {
+    if (submitting || creatingCatalogItemId !== null) return
     setSubmitError(null)
     setSubmitSuccess(false)
     setCreatedReceiptVouchers([])
@@ -1746,6 +1888,8 @@ const ReceiptVouchersCreation = () => {
 
     const createdVouchers: ReceiptVoucher[] = []
 
+    setSubmitting(true)
+    try {
     for (const group of activeGroups) {
       const result = await createReceiptVoucher(Number(id), token, {
         purchase_request_id: receiptVoucherRequest.id,
@@ -1759,22 +1903,37 @@ const ReceiptVouchersCreation = () => {
         received_at: group.receivedAt || null,
         delivery_method: toNullableText(group.deliveryMethod),
         receipt_note: toNullableText(group.receiptNote),
-        items: group.items.map((item) => ({
-          purchase_request_item_id: item.purchase_request_item_id,
-          purchase_order_item_id: item.purchase_order_item_id,
-          quantity: toRoundedNumber(item.quantity) ?? 0,
-          received_quantity: toRoundedNumber(item.received_quantity) ?? 0,
-          comment: toNullableText(item.comment),
-          over_receipt_note: isOverReceiptItem(item)
-            ? toNullableText(group.receiptNote)
-            : null,
-          over_receipt_confirmed:
-            isOverReceiptItem(item) && group.overReceiptConfirmed,
-        })),
+       items: group.items.map((item) => {
+  const selectedId =
+    catalogSelections[item.purchase_request_item_id]?.selectedId
+
+  return {
+    purchase_request_item_id: item.purchase_request_item_id,
+    purchase_order_item_id: item.purchase_order_item_id,
+
+    ...(hasAccess && selectedId !== undefined
+      ? { inventory_item_id: selectedId }
+      : {}),
+
+    quantity: toRoundedNumber(item.quantity) ?? 0,
+    received_quantity: toRoundedNumber(item.received_quantity) ?? 0,
+    comment: toNullableText(item.comment),
+
+    over_receipt_note: isOverReceiptItem(item)
+      ? toNullableText(group.receiptNote)
+      : null,
+
+    over_receipt_confirmed:
+      isOverReceiptItem(item) && group.overReceiptConfirmed,
+  }
+}),
       })
 
       if (!result) {
-        setSubmitError("Erreur lors de la création d'un bon de réception.")
+        setCreatedReceiptVouchers(createdVouchers)
+        setSubmitError(createdVouchers.length > 0
+          ? "Certains bons ont été créés. Rechargez la page avant de réessayer pour éviter une double réception."
+          : "Erreur lors de la création d'un bon de réception.")
         return
       }
 
@@ -1784,6 +1943,12 @@ const ReceiptVouchersCreation = () => {
     window.scrollTo({ top: 0, behavior: "smooth" })
     setCreatedReceiptVouchers(createdVouchers)
     setSubmitSuccess(true)
+    } catch (error) {
+      setCreatedReceiptVouchers(createdVouchers)
+      setSubmitError(error instanceof Error ? error.message : "Impossible de créer les bons de réception.")
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   if (loadingReceiptVoucher && !receiptVoucherRequest) {
@@ -1857,6 +2022,11 @@ const ReceiptVouchersCreation = () => {
             <ReceiptVoucherDocument
               key={group.localId}
               group={group}
+              catalogSelections={catalogSelections}
+              onCatalogSelection={updateCatalogSelection}
+              onCreateCatalogItem={handleCreateCatalogItem}
+              creatingCatalogItemId={creatingCatalogItemId}
+              submitting={submitting}
               groupIndex={index}
               groupsCount={groups.length}
               suppliers={suppliers}
@@ -1903,7 +2073,7 @@ const ReceiptVouchersCreation = () => {
 
             <button
               type="button"
-              disabled={activeGroups.length === 0 || loadingReceiptVoucher}
+              disabled={activeGroups.length === 0 || loadingReceiptVoucher || submitting || creatingCatalogItemId !== null || createdReceiptVouchers.length > 0}
               onClick={handleSubmit}
               className="cursor-pointer rounded-xl bg-[#4B7312] px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
             >

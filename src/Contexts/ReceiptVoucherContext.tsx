@@ -13,6 +13,7 @@ const API_URL = import.meta.env.VITE_API_URL
 export type CreateReceiptVoucherItemPayload = {
   purchase_request_item_id: number
   purchase_order_item_id?: number | null
+  inventory_item_id?: number | null
   quantity: number
   received_quantity: number
   comment?: string | null
@@ -62,6 +63,7 @@ export type ReceiptVoucherItem = {
   receipt_voucher_id: number
   purchase_request_item_id: number
   purchase_order_item_id: number | null
+  inventory_item_id?: number | null
   quantity: number | string
   received_quantity: number | string | null
   comment: string | null

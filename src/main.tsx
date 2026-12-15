@@ -48,9 +48,11 @@ const router = createBrowserRouter([
   {
     path: "/requete/:id/reception/:token",
     element: 
+    <GeneralUseItemsProvider>
     <ReceiptVoucherProvider>
     <ReceiptVouchersCreation />
     </ReceiptVoucherProvider>
+    </GeneralUseItemsProvider>
   }
 ]);
 
